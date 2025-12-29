@@ -1,0 +1,97 @@
+MM2K Bench Press App — Design Summary (Draft)
+
+Goal
+- A bench-focused training app that runs the MM2K 50-day cycle (14 bench sessions), guides the user to establish a real 1RM, generates prescribed loads (rounded to plates), and tracks progression + the program’s failure-test adjustments.
+
+High-level user flow
+1) Setup
+- Units (lb/kg) and rounding increment.
+- Confirmed 1RM stored in-app.
+
+2) 1RM acquisition (two paths)
+A) “I know my 1RM”
+- Manual entry with guardrails (“verified, not guessed”).
+
+B) “Guide me through the MM2K 1RM test” (interactive)
+- Stepper flow matching the written protocol:
+  - Warm-up sets (low reps).
+  - Timed rests (2 min / 3 min / 3 min).
+  - Moderate set (8 reps), heavy set (3–4 reps).
+  - Iterative single attempts with enforced 3-minute rest between attempts.
+- Attempt logging (success/fail) during single attempts.
+- “Save best successful single as Confirmed 1RM.”
+
+3) Program generation
+- Generate the 14 bench sessions for the cycle.
+- Each bench session consists of 5 work sets grouped into A/B/C “boxes.”
+- Even-numbered workouts include Neg (negative/eccentric) work.
+- Calculate each set’s prescribed load from Working 1RM and rounding rules.
+
+4) Workout execution (“Today”)
+- Show the current session: sets/reps + computed weights.
+- Provide in-app technique tips: grip, bar path (J-lift), no arch guidance, and rest intervals.
+
+5) Logging
+- Record completed weights/reps.
+- Record failure-test reps at workouts #5, #7, #9, #11 (3rd set).
+- Store notes (optional: bodyweight, sleep, etc.).
+
+6) Progression logic
+- Track two max values:
+  - Confirmed 1RM: user’s verified max.
+  - Working 1RM: program input value that can be adjusted based on failure tests.
+- Failure test adjustment rule (applies to future workouts):
+  - 0–1 reps: Working 1RM − 5 lb
+  - 2–4 reps: no change
+  - 5+ reps: Working 1RM + 5 lb
+
+7) Program lifecycle
+- Surface the 50-day schedule and recommended split.
+- Post-program reminder: 3 weeks lighter work (≤80% of 1RM) before restarting.
+
+GUI direction
+Option 1 (recommended): tab-based structure
+- Plan: Today’s workout + upcoming sessions + Working 1RM
+- Test: guided 1RM test wizard + attempt history
+- History: workout log + Working 1RM change history
+
+Option 2: simple Home with navigation
+- Home → Setup / Test / Today / History
+
+(We hit simulator “killed” issues when auto-presenting a modal sheet on launch; safer UX is to show an inline “Setup required” state and open Setup via a button tap.)
+
+Data model / logic contract
+Inputs
+- units: lb/kg
+- confirmedOneRM: Double
+- workingOneRM: Double (initially == confirmedOneRM)
+- rounding increment (lb 5, kg 2.5 default)
+- start date + preferred schedule (optional)
+
+Core objects
+- WorkoutSession
+  - workoutNumber: 1…14
+  - date (optional)
+  - sets: [WorkoutSet]
+  - flags: includesNegatives, includesFailureTest
+- WorkoutSet
+  - label/index (A/B/C + set index)
+  - reps
+  - kind: normal / negative / failureTest
+  - load: computed (coefficient × Working 1RM → rounded)
+
+Load calculation
+- load = roundToIncrement(workingOneRM × coefficient)
+
+Progression table strategy
+- Most reliable: hardcode the 14-row table as coefficients/percents for A/B/C (and special sets).
+- Alternative: reverse-engineer coefficients from published table samples (tableWeight ÷ 1RM), then generate weights for any 1RM.
+- There appear to be two tables (≤330 and ≥335), implying coefficients may differ for stronger lifters.
+
+Incremental implementation plan
+1) Stable Home + Setup (units + confirmed 1RM persisted)
+2) Interactive 1RM test wizard (timers + attempt log + save)
+3) MM2K plan generator (14 sessions) using progression table + rounding
+4) Today view + workout logging
+5) Failure test adjustments → Working 1RM history
+6) Calendar/schedule + end-of-cycle guidance
